@@ -55,6 +55,7 @@ import {
 } from "./lib/tracked-jobs.mjs";
 import { resolveWorkspaceRoot } from "./lib/workspace.mjs";
 import { verifyWorkspaceConsent } from "./lib/owner-consent.mjs";
+import { verifyWorkspaceConsent } from "./lib/owner-consent.mjs";
 import {
   renderCancelReport,
   renderJobStatusReport,
