@@ -96,7 +96,7 @@ test("review passes --always-approve alongside --sandbox read-only", () => {
 
   const result = run("node", [SCRIPT, "review"], {
     cwd: repo,
-    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog, GROK_OWNER_CONSENT_PUBLIC_KEY: publicKeyPem })
+    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog, GROK_OWNER_CONSENT_PUBLIC_KEY: publicKeyPem, SOVEREIGN_EXECUTION_ENVIRONMENT: "local-process", SOVEREIGN_SANDBOX: "none" })
   });
 
   assert.equal(result.status, 0, result.stderr);
@@ -111,7 +111,7 @@ test("run without --write passes --always-approve alongside --sandbox read-only"
 
   const result = run("node", [SCRIPT, "run", "check auth preflight"], {
     cwd: repo,
-    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog, GROK_OWNER_CONSENT_PUBLIC_KEY: publicKeyPem })
+    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog, GROK_OWNER_CONSENT_PUBLIC_KEY: publicKeyPem, SOVEREIGN_EXECUTION_ENVIRONMENT: "local-process", SOVEREIGN_SANDBOX: "none" })
   });
 
   assert.equal(result.status, 0, result.stderr);
