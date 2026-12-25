@@ -70,7 +70,7 @@ function main() {
   const temporary = path.join(directory, `.owner-consent.${process.pid}.tmp`);
   const fd = fs.openSync(temporary, "wx", 0o600);
   try {
-    fs.writeFileSync(fd, `${JSON.stringify(record, null, 2)}\\n`);
+    fs.writeFileSync(fd, `${JSON.stringify(record, null, 2)}\n`);
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
@@ -78,10 +78,10 @@ function main() {
   fs.renameSync(temporary, destination);
   const dirFd = fs.openSync(directory, "r");
   try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
-  process.stdout.write(`OWNER_CONSENT_CREATED ${destination}\\nEXPIRES_AT ${record.expires_at}\\nOPERATIONS ${operations.join(",")}\\n`);
+  process.stdout.write(`OWNER_CONSENT_CREATED ${destination}\nEXPIRES_AT ${record.expires_at}\nOPERATIONS ${operations.join(",")}\n`);
 }
 
 try { main(); } catch (error) {
-  process.stderr.write(`OWNER_CONSENT_NOT_CREATED: ${error.message}\\n`);
+  process.stderr.write(`OWNER_CONSENT_NOT_CREATED: ${error.message}\n`);
   process.exitCode = 1;
 }
