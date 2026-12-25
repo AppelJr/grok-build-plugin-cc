@@ -50,3 +50,33 @@ identifier, not a replay database.
 - `run --write` requires signed read+write consent.
 - The delegate agent no longer adds `--write` automatically.
 - Consent denial occurs before `runHeadlessAgent` starts.
+
+## Create a consent record
+
+Generate the owner key pair on the owner's trusted device. Keep the private key
+outside the repository and restrict it to the owner:
+
+```bash
+umask 077
+openssl genpkey -algorithm ED25519 -out "$HOME/.sovereignty-owner-ed25519.pem"
+openssl pkey -in "$HOME/.sovereignty-owner-ed25519.pem" -pubout -out "$HOME/.sovereignty-owner-ed25519.pub"
+chmod 600 "$HOME/.sovereignty-owner-ed25519.pem"
+```
+
+Configure the trusted bridge process with the public key PEM and trusted launcher
+markers, then create a short-lived consent record from the target repository:
+
+```bash
+export GROK_OWNER_CONSENT_PUBLIC_KEY="$(cat "$HOME/.sovereignty-owner-ed25519.pub")"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/create-owner-consent.mjs" \
+  --private-key "$HOME/.sovereignty-owner-ed25519.pem" \
+  --owner "Appel420(root)" \
+  --operations read,write \
+  --expires-in-minutes 30
+```
+
+For diagnosis/review only, use `--operations read`. The signing utility writes
+only the local ignored consent file; it never prints or exports the private key.
+The owner-managed launcher must independently establish that the process is
+actually running locally without the prohibited remote sandbox before setting
+the two runtime markers. Do not set those markers inside a hosted workspace.
