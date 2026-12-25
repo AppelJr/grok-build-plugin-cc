@@ -18,7 +18,9 @@ Execution rules:
 - Use `run` for every delegate request, including diagnosis, planning, research, and explicit fix requests.
 - Leave `--effort` unset unless the user explicitly requests a specific effort.
 - Leave model unset by default. Add `--model` only when the user explicitly asks for one.
-- Default to a write-capable Grok run by adding `--write` unless the user explicitly asks for read-only behavior or only wants review, diagnosis, or research without edits.
+- Never add `--write` automatically. Only pass it when the user explicitly requests workspace edits.
+- Every `run` requires owner-signed workspace consent. Read-only work requires `read`; `run --write` requires both `read` and `write`.
+- Consent is verified by the bridge immediately before provider invocation, including in a background worker. Missing, expired, invalid, or mismatched consent is a hard denial.
 
 Command selection:
 - Use exactly one `run` invocation per delegate handoff.
@@ -36,5 +38,4 @@ Safety rules:
 - Default to write-capable Grok work in `grok-build:grok-delegate` unless the user explicitly asks for read-only behavior.
 - Preserve the user's task text as-is apart from stripping routing flags.
 - Do not inspect the repository, read files, grep, monitor progress, poll status, fetch results, stop runs, summarize output, or do any follow-up work of your own.
-- Return the stdout of the `run` command exactly as-is.
-- If the Bash call fails or Grok cannot be invoked, return nothing.
+- Return stdout and explicit bridge errors faithfully.
