@@ -79,6 +79,18 @@ function setupRepo() {
 // (--sandbox read-only) is the real safety boundary for these paths, so
 // auto-approve is safe to combine with it.
 
+test("missing owner consent denies provider launch", () => {
+  const { repo, binDir, pluginDataDir, fakeGrokLog } = setupRepo();
+  fs.rmSync(path.join(repo, ".grok-build", "owner-consent.json"));
+  const result = run("node", [SCRIPT, "run", "must not launch"], {
+    cwd: repo,
+    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog })
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /OWNER_CONSENT_DENIED/);
+  assert.equal(fs.existsSync(fakeGrokLog), false, "provider must not be started");
+});
+
 test("review passes --always-approve alongside --sandbox read-only", () => {
   const { repo, binDir, pluginDataDir, fakeGrokLog, publicKeyPem } = setupRepo();
 
