@@ -80,6 +80,12 @@ export function verifyWorkspaceConsent({ cwd, consentFile, operation, env = proc
   // These markers identify known hosted execution contexts. A signed consent for
   // a local process must never be replayed inside a hosted runner or Vercel.
   if (env.VERCEL || env.GITHUB_ACTIONS || env.CODESPACES) deny("hosted execution environment detected");
+  if (env.SOVEREIGN_EXECUTION_ENVIRONMENT !== REQUIRED_EXECUTION_ENVIRONMENT) {
+    deny("trusted launcher has not attested SOVEREIGN_EXECUTION_ENVIRONMENT=local-process");
+  }
+  if (env.SOVEREIGN_SANDBOX !== REQUIRED_SANDBOX) {
+    deny("trusted launcher has not attested SOVEREIGN_SANDBOX=none");
+  }
   if (env.GROK_SANDBOX && env.GROK_SANDBOX !== "none") deny("non-none Grok sandbox detected");
 
   return Object.freeze({
