@@ -306,7 +306,7 @@ async function resolveLatestTrackedTaskThread(cwd, options = {}) {
 
 async function executeReviewRun(request) {
   ensureGitAvailableForConsent(request.cwd);
-  const consent = verifyWorkspaceConsent({ cwd: request.cwd, consentFile: request.consentFile, operation: "read" });
+  const consent = verifyWorkspaceConsent({ cwd: resolveWorkspaceRoot(request.cwd), consentFile: request.consentFile, operation: "read" });
   ensureGrokAvailable(request.cwd);
   ensureGitRepository(request.cwd);
 
@@ -584,7 +584,7 @@ function renderTransferResult(payload) {
 }
 
 async function executeTransfer(cwd, options = {}) {
-  verifyWorkspaceConsent({ cwd, consentFile: options.consentFile, operation: "read" });
+  verifyWorkspaceConsent({ cwd: resolveWorkspaceRoot(cwd), consentFile: options.consentFile, operation: "read" });
   ensureGrokAvailable(cwd);
   const sourcePath = resolveClaudeSessionPath(cwd, {
     source: options.source,
