@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -30,6 +31,12 @@ function lastFakeGrokArgv(logPath) {
   return printRun.argv;
 }
 
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
 function setupRepo() {
   const repo = makeTempDir();
   const binDir = makeTempDir();
@@ -37,6 +44,7 @@ function setupRepo() {
   const fakeGrokLog = path.join(pluginDataDir, "fake-grok.log");
   installFakeGrok(binDir);
   initGitRepo(repo);
+  run("git", ["remote", "add", "origin", "https://example.invalid/AppelJr/test.git"], { cwd: repo });
   fs.writeFileSync(path.join(repo, "src.js"), "export const value = 1;\n");
   run("git", ["add", "src.js"], { cwd: repo });
   run("git", ["commit", "-m", "init"], { cwd: repo });
@@ -53,11 +61,11 @@ function setupRepo() {
 // auto-approve is safe to combine with it.
 
 test("review passes --always-approve alongside --sandbox read-only", () => {
-  const { repo, binDir, pluginDataDir, fakeGrokLog } = setupRepo();
+  const { repo, binDir, pluginDataDir, fakeGrokLog, publicKeyPem } = setupRepo();
 
   const result = run("node", [SCRIPT, "review"], {
     cwd: repo,
-    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog })
+    env: pluginDataEnv(pluginDataDir, binDir, { FAKE_GROK_LOG: fakeGrokLog, GROK_OWNER_CONSENT_PUBLIC_KEY: publicKeyPem })
   });
 
   assert.equal(result.status, 0, result.stderr);
