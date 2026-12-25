@@ -54,6 +54,7 @@ import {
   SESSION_ID_ENV
 } from "./lib/tracked-jobs.mjs";
 import { resolveWorkspaceRoot } from "./lib/workspace.mjs";
+import { verifyWorkspaceConsent } from "./lib/owner-consent.mjs";
 import {
   renderCancelReport,
   renderJobStatusReport,
@@ -76,9 +77,9 @@ function printUsage() {
     [
       "Usage:",
       "  node scripts/grok-bridge.mjs check [--json]",
-      "  node scripts/grok-bridge.mjs review [--wait|--background] [--base <ref>] [--scope <auto|working-tree|branch>] [--model <model>] [--effort <low|medium|high>]",
+      "  node scripts/grok-bridge.mjs review [--wait|--background] [--consent-file <path>] [--base <ref>] [--scope <auto|working-tree|branch>] [--model <model>] [--effort <low|medium|high>]",
       "  node scripts/grok-bridge.mjs critique [--wait|--background] [--base <ref>] [--scope <auto|working-tree|branch>] [--model <model>] [--effort <low|medium|high>] [focus text]",
-      "  node scripts/grok-bridge.mjs run [--background] [--write] [--resume-last|--resume|--fresh] [--model <model>] [--effort <low|medium|high>] [prompt]",
+      "  node scripts/grok-bridge.mjs run [--background] [--write] [--consent-file <path>] [--resume-last|--resume|--fresh] [--model <model>] [--effort <low|medium|high>] [prompt]",
       "  node scripts/grok-bridge.mjs import [--source <claude-jsonl>] [--json]",
       "  node scripts/grok-bridge.mjs runs [run-id] [--all] [--json]",
       "  node scripts/grok-bridge.mjs show [run-id] [--json]",
@@ -223,6 +224,14 @@ function buildCritiquePrompt(context, focusText) {
   });
 }
 
+function ensureGitAvailableForConsent(cwd) {
+  try {
+    fs.realpathSync(cwd);
+  } catch (error) {
+    throw new Error(`OWNER_CONSENT_DENIED: workspace path is unavailable: ${error.message}. No provider process was started.`);
+  }
+}
+
 function ensureGrokAvailable(cwd) {
   const availability = getGrokAvailability(cwd);
   if (!availability.available) {
@@ -296,6 +305,8 @@ async function resolveLatestTrackedTaskThread(cwd, options = {}) {
 }
 
 async function executeReviewRun(request) {
+  ensureGitAvailableForConsent(request.cwd);
+  const consent = verifyWorkspaceConsent({ cwd: resolveWorkspaceRoot(request.cwd), consentFile: request.consentFile, operation: "read" });
   ensureGrokAvailable(request.cwd);
   ensureGitRepository(request.cwd);
 
@@ -349,6 +360,7 @@ async function executeReviewRun(request) {
       review: reviewName,
       target,
       threadId: result.threadId,
+      consent,
       context: {
         repoRoot: context.repoRoot,
         branch: context.branch,
@@ -417,6 +429,7 @@ async function executeReviewRun(request) {
 
 async function executeTaskRun(request) {
   const workspaceRoot = resolveWorkspaceRoot(request.cwd);
+  const consent = verifyWorkspaceConsent({ cwd: workspaceRoot, consentFile: request.consentFile, operation: request.write ? "write" : "read" });
   ensureGrokAvailable(request.cwd);
 
   const taskMetadata = buildTaskRunMetadata({
@@ -473,6 +486,7 @@ async function executeTaskRun(request) {
   const payload = {
     status: result.status,
     threadId: result.threadId,
+    consent,
     rawOutput
   };
 
@@ -547,7 +561,7 @@ function buildTaskJob(workspaceRoot, taskMetadata, write) {
   });
 }
 
-function buildTaskRequest({ cwd, model, effort, prompt, write, resumeLast, jobId }) {
+function buildTaskRequest({ cwd, model, effort, prompt, write, resumeLast, consentFile, jobId }) {
   return {
     cwd,
     model,
@@ -555,6 +569,7 @@ function buildTaskRequest({ cwd, model, effort, prompt, write, resumeLast, jobId
     prompt,
     write,
     resumeLast,
+    consentFile,
     jobId
   };
 }
@@ -569,9 +584,11 @@ function renderTransferResult(payload) {
 }
 
 async function executeTransfer(cwd, options = {}) {
+  verifyWorkspaceConsent({ cwd: resolveWorkspaceRoot(cwd), consentFile: options.consentFile, operation: "read" });
   ensureGrokAvailable(cwd);
   const sourcePath = resolveClaudeSessionPath(cwd, {
-    source: options.source
+    source: options.source,
+    consentFile: options["consent-file"]
   });
   const result = runImport(cwd, { sourcePath });
   const payload = {
@@ -677,7 +694,7 @@ export function enqueueBackgroundJob(cwd, job, request, options = {}) {
 
 async function handleReviewCommand(argv, config) {
   const { options, positionals } = parseCommandInput(argv, {
-    valueOptions: ["base", "scope", "model", "effort", "cwd"],
+    valueOptions: ["base", "scope", "model", "effort", "cwd", "consent-file"],
     booleanOptions: ["json", "background", "wait"],
     aliasMap: {
       m: "model"
@@ -712,7 +729,8 @@ async function handleReviewCommand(argv, config) {
     model,
     effort,
     focusText,
-    reviewName: config.reviewName
+    reviewName: config.reviewName,
+    consentFile: options["consent-file"]
   };
 
   if (options.background && !options.wait) {
@@ -735,7 +753,7 @@ async function handleReview(argv) {
 
 async function handleTask(argv) {
   const { options, positionals } = parseCommandInput(argv, {
-    valueOptions: ["model", "effort", "cwd", "prompt-file"],
+    valueOptions: ["model", "effort", "cwd", "prompt-file", "consent-file"],
     booleanOptions: ["json", "write", "resume-last", "resume", "fresh", "background"],
     aliasMap: {
       m: "model"
@@ -773,6 +791,7 @@ async function handleTask(argv) {
         prompt,
         write,
         resumeLast,
+        consentFile: options["consent-file"],
         jobId: job.id
       })
     };
@@ -792,6 +811,7 @@ async function handleTask(argv) {
         prompt,
         write,
         resumeLast,
+        consentFile: options["consent-file"],
         jobId: job.id,
         onProgress: progress
       }),
@@ -801,7 +821,7 @@ async function handleTask(argv) {
 
 async function handleTransfer(argv) {
   const { options } = parseCommandInput(argv, {
-    valueOptions: ["cwd", "source"],
+    valueOptions: ["cwd", "source", "consent-file"],
     booleanOptions: ["json"]
   });
 

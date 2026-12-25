@@ -58,3 +58,6 @@ dist
 .vite/
 
 output/
+
+# Owner-signed workspace authorization is local-only
+.grok-build/owner-consent.json

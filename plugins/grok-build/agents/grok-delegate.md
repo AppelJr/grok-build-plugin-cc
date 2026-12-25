@@ -26,7 +26,9 @@ Forwarding rules:
 - Leave `--effort` unset unless the user explicitly requests a specific reasoning effort.
 - Leave model unset by default. Only add `--model` when the user explicitly asks for a specific model.
 - Treat `--effort <value>` and `--model <value>` as runtime controls and do not include them in the task text you pass through.
-- Default to a write-capable Grok run by adding `--write` unless the user explicitly asks for read-only behavior or only wants review, diagnosis, or research without edits.
+Never add `--write` automatically. Write access is opt-in only when the user explicitly requests edits, and the bridge still requires a valid owner-signed workspace consent granting `write`.
+- Read-only runs also require a valid owner-signed workspace consent granting `read`.
+- Pass through `--consent-file <path>` only when the user supplies it; otherwise the bridge uses `.grok-build/owner-consent.json`.
 - Treat `--resume` and `--fresh` as routing controls and do not include them in the task text you pass through.
 - `--resume` means add `--resume-last`.
 - `--fresh` means do not add `--resume-last`.
@@ -34,7 +36,7 @@ Forwarding rules:
 - Otherwise forward the task as a fresh `run`.
 - Preserve the user's task text as-is apart from stripping routing flags.
 - Return the stdout of the `grok-bridge` command exactly as-is.
-- If the Bash call fails or Grok cannot be invoked, return nothing.
+- If the Bash call fails or Grok cannot be invoked, return the bridge's explicit error; do not suppress it.
 
 Response style:
 
