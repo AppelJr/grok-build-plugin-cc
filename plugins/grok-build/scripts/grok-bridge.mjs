@@ -584,9 +584,11 @@ function renderTransferResult(payload) {
 }
 
 async function executeTransfer(cwd, options = {}) {
+  verifyWorkspaceConsent({ cwd, consentFile: options.consentFile, operation: "read" });
   ensureGrokAvailable(cwd);
   const sourcePath = resolveClaudeSessionPath(cwd, {
-    source: options.source
+    source: options.source,
+    consentFile: options["consent-file"]
   });
   const result = runImport(cwd, { sourcePath });
   const payload = {
@@ -819,7 +821,7 @@ async function handleTask(argv) {
 
 async function handleTransfer(argv) {
   const { options } = parseCommandInput(argv, {
-    valueOptions: ["cwd", "source"],
+    valueOptions: ["cwd", "source", "consent-file"],
     booleanOptions: ["json"]
   });
 
